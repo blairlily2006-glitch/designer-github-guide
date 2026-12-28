@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild showcase2026/manifest.json from one JSON file per student."""
+"""Rebuild showcase2026/manifest.json from one JSON file per project."""
 
 import importlib.util
 import json
@@ -23,15 +23,23 @@ def main():
     validator = load_validator()
     items = []
     errors = []
+    checked = set()
     for path in sorted(PROJECTS.glob("*.json"), key=lambda item: item.name.lower()):
-        errors.extend(validator.validate_login(path.stem))
-        items.append(json.loads(path.read_text(encoding="utf-8")))
+        project_id = path.stem
+        login = validator.login_of(project_id)
+        if login not in checked:
+            checked.add(login)
+            errors.extend(validator.validate_login(login))
+        item = json.loads(path.read_text(encoding="utf-8"))
+        if project_id != login and isinstance(item, dict):
+            item = {"id": project_id, **item}
+        items.append(item)
 
     if errors:
         print("\n".join(errors))
         return 1
 
-    items.sort(key=lambda item: item["login"].lower())
+    items.sort(key=lambda item: (item["login"].lower(), item.get("id", "")))
     OUT.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {len(items)} projects")
     return 0

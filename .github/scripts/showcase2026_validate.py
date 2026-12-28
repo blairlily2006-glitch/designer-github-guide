@@ -13,18 +13,32 @@ FIELDS = {"login", "author", "name", "description", "github", "demo", "images"}
 AUTHOR_RE = re.compile(r"^[A-Z][a-z]+ [a-z]+$")
 LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 GITHUB_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$")
-PROJECT_RE = re.compile(
-    r"^showcase2026/projects/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)\.json$"
-)
+LOGIN = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?"
+SLUG = r"[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?"
+# <login> for the first project, <login>__<slug> for every later one.
+PROJECT_ID = rf"(?:{LOGIN})(?:__{SLUG})?"
+PROJECT_ID_RE = re.compile(rf"^{PROJECT_ID}$")
+PROJECT_RE = re.compile(rf"^showcase2026/projects/({PROJECT_ID})\.json$")
 IMAGE_RE = re.compile(
-    r"^showcase2026/images/([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)"
-    r"-0[1-3]\.(jpg|jpeg|png|webp)$"
+    rf"^showcase2026/images/({PROJECT_ID})-0[1-3]\.(jpg|jpeg|png|webp)$"
 )
 
 
-def login_of(path):
+def project_id_of(path):
     match = PROJECT_RE.match(path) or IMAGE_RE.match(path)
     return match.group(1) if match else None
+
+
+def login_of(project_id):
+    return project_id.split("__", 1)[0]
+
+
+def project_ids(login, root=Path("showcase2026")):
+    folder = root / "projects"
+    if not folder.is_dir():
+        return []
+    ids = [path.stem for path in folder.glob("*.json") if login_of(path.stem) == login]
+    return sorted(ids, key=lambda item: (item != login, item))
 
 
 def image_kind(path):
@@ -43,11 +57,42 @@ def expected_kind(suffix):
 
 
 def validate_login(login, root=Path("showcase2026")):
-    errors = []
     if not LOGIN_RE.fullmatch(login):
         return [f"GitHub 用户名不合格: {login}"]
 
-    project = root / "projects" / f"{login}.json"
+    ids = project_ids(login, root)
+    if not ids:
+        return [f"缺少 {(root / 'projects' / f'{login}.json').as_posix()}"]
+
+    errors = []
+    authors = {}
+    for project_id in ids:
+        found = validate_project(project_id, root)
+        prefix = f"{project_id}.json: " if len(ids) > 1 or project_id != login else ""
+        errors.extend(prefix + error for error in found)
+        try:
+            data = json.loads((root / "projects" / f"{project_id}.json").read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and isinstance(data.get("author"), str):
+            authors.setdefault(data["author"], []).append(project_id)
+
+    if len(authors) > 1:
+        detail = "；".join(f"{author} ({', '.join(names)})" for author, names in authors.items())
+        errors.append(f"同一学生的所有项目 author 必须一致: {detail}")
+    return errors
+
+
+def validate_project(project_id, root=Path("showcase2026")):
+    errors = []
+    if not PROJECT_ID_RE.fullmatch(project_id):
+        return [
+            f"项目文件名不合格: {project_id}.json。应为 <login>.json 或 <login>__<短名>.json，"
+            "短名只用小写字母、数字和连字符，最长 20 个字符"
+        ]
+    login = login_of(project_id)
+
+    project = root / "projects" / f"{project_id}.json"
     if not project.is_file():
         return [f"缺少 {project.as_posix()}"]
 
@@ -93,7 +138,7 @@ def validate_login(login, root=Path("showcase2026")):
 
     images = data.get("images")
     image_re = re.compile(
-        rf"^images/{re.escape(login)}-0[1-3]\.(jpg|jpeg|png|webp)$"
+        rf"^images/{re.escape(project_id)}-0[1-3]\.(jpg|jpeg|png|webp)$"
     )
     listed = []
     if not isinstance(images, list) or not 1 <= len(images) <= 3:
@@ -101,7 +146,7 @@ def validate_login(login, root=Path("showcase2026")):
     else:
         for rel in images:
             if not isinstance(rel, str) or not image_re.fullmatch(rel):
-                errors.append(f"路径必须是 images/{login}-01.jpg 这种写法，现在是 {rel!r}")
+                errors.append(f"路径必须是 images/{project_id}-01.jpg 这种写法，现在是 {rel!r}")
                 continue
             listed.append(rel)
             path = root / rel
@@ -114,8 +159,11 @@ def validate_login(login, root=Path("showcase2026")):
 
     folder = root / "images"
     if folder.is_dir():
-        for path in sorted(folder.glob(f"{login}-*")):
+        for path in sorted(folder.glob(f"{project_id}-*")):
             rel = f"images/{path.name}"
+            owner = project_id_of(f"showcase2026/{rel}")
+            if owner is not None and owner != project_id:
+                continue
             if rel not in listed:
                 errors.append(f"图片没有写进 json: {rel}")
             elif not image_re.fullmatch(rel):
@@ -157,19 +205,26 @@ def validate_pull_request(base):
         return ["这次 PR 没有改动文件"]
 
     errors = []
-    logins = set()
+    ids = set()
     for path in paths:
-        login = login_of(path)
-        if login is None:
+        project_id = project_id_of(path)
+        if project_id is None:
             errors.append(f"这个文件不能出现在展示墙 PR 里: {path}")
             continue
-        logins.add(login)
+        ids.add(project_id)
 
     if errors:
         return errors
+    logins = {login_of(project_id) for project_id in ids}
     if len(logins) != 1:
         return [f"一次 PR 只能有一个学生，现在是 {sorted(logins)}"]
-    return validate_login(logins.pop())
+
+    login = logins.pop()
+    present = set(project_ids(login))
+    missing = [f"缺少 showcase2026/projects/{project_id}.json" for project_id in sorted(ids - present)]
+    if missing:
+        return missing
+    return validate_login(login)
 
 
 def main():

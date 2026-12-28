@@ -2,7 +2,7 @@
 
 # Building the project showcase wall (teacher's edition)
 
-> Add the 2026 class showcase wall to `designer-github-guide`. After a student forks the repository, they hand the [student guide](./student-guide.md) to an AI agent. The AI writes that student's own file and opens a pull request. You review it, merge it, and GitHub Pages updates.
+> Add the 2026 class showcase wall to `designer-github-guide`. After a student forks the repository, they hand the [student guide](./student-guide.md) to an AI agent. The AI writes that student's own project files and opens a pull request. You review it, merge it, and GitHub Pages updates.
 
 Wall address:
 
@@ -34,9 +34,9 @@ This English edition of the student guide is [student-guide.md](./student-guide.
 
 | Where it goes wrong | What we do now |
 |---|---|
-| The whole class edits the same `projects.json`, so whoever submits later always conflicts | One person, one file: `showcase2026/projects/<GitHub username>.json`. Different people's PRs do not touch the same line |
+| The whole class edits the same `projects.json`, so whoever submits later always conflicts | One project, one file: the first project is `showcase2026/projects/<GitHub username>.json`, and later projects are `showcase2026/projects/<GitHub username>__<slug>.json`. Different people's PRs do not touch the same line |
 | Hand-written commas, Chinese quotation marks | The student never touches the JSON. The guide tells the AI to write it with Python's `json` module |
-| A Chinese filename 404s on Pages | Filenames use only the GitHub username, for example `images/zhangsan-01.jpg`. The name shown on the wall is `author`, and it has to be pinyin in the required format |
+| A Chinese filename 404s on Pages | Filenames use the GitHub username, for example `images/zhangsan-01.jpg`. Other projects add a short name, for example `images/zhangsan__palette-01.jpg`. The name shown on the wall is `author`, and it has to be pinyin in the required format |
 | The name is written in Chinese characters, as `Zhang San`, or as `zhangsan` | `author` can only be "family name with the first letter capitalized + one space + given name all lowercase", for example `Zhang san`, `Ouyang xiu`. If the check script does not pass, the PR must not be opened |
 | They opened the teacher's repository, or did it in a web chat | The guide tells the AI to look at `origin` first and see whether it is this student's fork. If it is not, stop |
 | The fork is too old, and the PR carries a stale diff of the whole repository | The AI builds the branch `showcase2026` from the teacher's latest `main`. The commit may contain only this student's own files |
@@ -61,11 +61,13 @@ designer-github-guide/
 │   ├── 学生指南_如何提交项目到展示墙.md
 │   ├── projects/
 │   │   ├── .gitkeep
-│   │   └── zhangsan.json
+│   │   ├── zhangsan.json
+│   │   └── zhangsan__palette.json
 │   └── images/
 │       ├── .gitkeep
 │       ├── zhangsan-01.jpg
-│       └── zhangsan-02.jpg
+│       ├── zhangsan-02.jpg
+│       └── zhangsan__palette-01.jpg
 └── .github/workflows/
     ├── showcase2026-check.yml    # an unqualified PR turns red
     └── showcase2026-manifest.yml # rewrites manifest.json after a merge
@@ -73,7 +75,9 @@ designer-github-guide/
 
 Each of the empty `projects/` and `images/` directories needs a `.gitkeep`. Otherwise Git will not store an empty folder.
 
-A single student's file is one object, not an array:
+Each student may submit any number of projects. There is no limit. The first project keeps the original filename, so projects already on the wall need no changes. Later projects add two underscores and a project short name after the username, for example `zhangsan__palette`. The short name is 1–20 characters long and uses only lowercase English letters, digits, and hyphens. It must start and end with a letter or a digit. GitHub usernames do not contain underscores, so the files of different students are clearly distinguished. Each project may reference only its own images.
+
+A single project file is one object, not an array:
 
 ```json
 {
@@ -107,8 +111,8 @@ The first entry in `images` is the cover. Paths are relative to `showcase2026/`.
 The page and the Actions are already in the repository. Students who have not forked yet should wait until these files are on `main`, then fork. Students who have already forked do not start over. The AI in the guide fetches the latest `main` on its own.
 
 1. Create the directories above, the two `.gitkeep` files, the student guide, `index.html`, and `style.css`.
-2. The page only `fetch`es `manifest.json` in the same directory. The list is an array. Each element is an object of the shape above. When the file is missing, or the array is empty, the page shows "还没有项目" (the English UI says "No projects yet."). Do not show a blank screen.
-3. A card contains the cover, the project name, the author, one sentence, and a repository button. The live button appears only when `demo` is non-empty. Clicking the cover cycles through that student's `images`. Grid layout. One column on a narrow screen.
+2. The page reads `manifest.json` in the same directory. The list is an array, and each element corresponds to one project. For every later project, the list script adds an `id` equal to that project's base filename, for example `zhangsan__palette`. The first project continues to use `login` as its identifier, preserving its existing click count and English text. When the file is missing, or the array is empty, the page shows "还没有项目" (the English UI says "No projects yet."). Do not show a blank screen.
+3. A card contains the cover, the project name, the author, one sentence, and a repository button. The live button appears only when `demo` is non-empty. Clicking the cover cycles through that project's `images`. Grid layout. One column on a narrow screen.
 4. Add the two GitHub Actions (see the next section).
 5. Confirm the repository's Settings → Pages publishes from the `/` (root) of the `main` branch, and does not publish only `/docs`. If only `/docs` is published, the wall 404s.
 6. Add this to the root `README.md`:
@@ -129,21 +133,21 @@ To accept the work, open the Pages address above. Double-clicking the local `ind
 
 Runs when a pull request changes `showcase2026/**`. Fail if any one of these is not met:
 
-- Changed files may only be `showcase2026/projects/<login>.json` and `showcase2026/images/<login>-0[1-3].(jpg|jpeg|png|webp)`
-- A single PR may contain only one `<login>`
+- Changed files may only be `showcase2026/projects/<project-id>.json` and `showcase2026/images/<project-id>-0[1-3].(jpg|jpeg|png|webp)`, where `<project-id>` is `<login>` or `<login>__<slug>`
+- A single PR may contain only one `<login>`, and may include several projects by that student
 - The json parses, and the fields are exactly `login`, `author`, `name`, `description`, `github`, `demo`, `images`
-- `login` matches the filename. Every entry in `images` can be found on this PR or on `main`
+- `login` matches the username in the filename. Every entry in `images` belongs to that project and can be found on this PR or on `main`
 - Every image is ≤ 1048576 bytes
 - `github` starts with `https://github.com/`, and it is not `designer-github-guide`
 - `demo` is an empty string, or starts with `https://`
 - `description` is non-empty, has no line break, and is no more than 80 characters
-- `author` matches "family name with the first letter capitalized, given name all lowercase, one space between them", for example `Zhang san`
+- `author` matches "family name with the first letter capitalized, given name all lowercase, one space between them", for example `Zhang san`. All projects by the same student must have the same `author`
 
 When the check turns red, have the student paste the failure log back into the original AI conversation. They should not fix it by hand on the website.
 
 ### 2. The list: `showcase2026-manifest.yml`
 
-Runs only on a push to `main`, and only when that push includes `showcase2026/projects/**` or `showcase2026/images/**`. It reads every `projects/*.json`, sorts by `login`, writes `showcase2026/manifest.json`, and commits it.
+Runs only on a push to `main`, and only when that push includes `showcase2026/projects/**` or `showcase2026/images/**`. It reads every `projects/*.json`, sorts by `login`, puts each student's first project before their other projects, writes `showcase2026/manifest.json`, and commits it.
 
 Do not run this Action again when `manifest.json` itself changes. It would push itself, and it would not stop.
 
@@ -160,6 +164,9 @@ After it is green, look only at the content:
 - `demo` is either empty or opens
 - The cover is a screenshot of the work. A private chat or a full-screen notification does not qualify
 - The image filenames and the paths in the JSON match
+- When a student adds a project, their previous projects are still there
+
+If you want an English display, the teacher can add translations to `showcase2026/copy.en.json`: use `<login>` as the key for the first project and `<login>__<slug>` for other projects. A project without a translation shows its original text in the English interface. Each project counts its clicks separately.
 
 If it is fine, Merge. Refresh the wall a few minutes later.
 
@@ -174,7 +181,7 @@ When the same student submits again, it is still that PR, or a new commit on the
 | The student opened the PR on their own fork | It does not show up in the teacher's Pull requests. Have them send the guide to the AI again, and say the PR must target `pemiamos/designer-github-guide` |
 | The check is red because one image is over 1048576 bytes | Do not merge. This is a hard rule. Do not let it through because it is "only a little over" |
 | The check is red because of the name format | Do not merge. Have the student hand the log back to the AI, change it to pinyin in the `Zhang san` form, and push again |
-| The student wants to submit two projects | One file holds one project. Agree first on which one goes on the wall |
+| The student wants to submit several projects | There is no limit. Have the student use the new student guide. Each project has its own json and its own images, and they can go into the same PR |
 | The work is a mini program and has no web address | Leave `demo` empty. Link only to GitHub |
 | After the merge, this person is not on the wall | See whether `showcase2026-manifest.yml` finished, and whether their `login` is in `manifest.json`. Then give Pages another minute or two |
 | The student changed the guide, the README, or another student's file | The check should fail. Have the AI restore the out-of-bounds changes and push again |
