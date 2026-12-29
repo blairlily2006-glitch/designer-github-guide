@@ -1,0 +1,13 @@
+{
+  "login": "niana3584",
+  "author": "Xiao yin",
+  "name": "NightCast 万圣夜行",
+  "description": "两个人的万圣节装扮预算只有 60 元，一人只剩 10 分钟。拉下 13 号房牌，试着换道具、算开销，再和搭档确认分工、拍下合影。",
+  "github": "https://github.com/niana3584/niana-street",
+  "demo": "https://niana-street.netlify.app/nightcast-case.html",
+  "images": [
+    "images/niana3584__nightcast-01.jpg",
+    "images/niana3584__nightcast-02.jpg",
+    "images/niana3584__nightcast-03.jpg"
+  ]
+}
