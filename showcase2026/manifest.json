@@ -39,6 +39,20 @@
     ]
   },
   {
+    "id": "blairlily2006-glitch__nienie-studio",
+    "login": "blairlily2006-glitch",
+    "author": "Tong ziwei",
+    "name": "nienie studio",
+    "description": "一款支持手势交互的 3D 解压玩具工作室，自由配色、装饰、裹蜡，亲手捏碎独一无二的脆皮捏捏。",
+    "github": "https://github.com/blairlily2006-glitch/cuicui",
+    "demo": "https://blairlily2006-glitch.github.io/cuicui/app/index.html",
+    "images": [
+      "images/blairlily2006-glitch__nienie-studio-01.png",
+      "images/blairlily2006-glitch__nienie-studio-02.png",
+      "images/blairlily2006-glitch__nienie-studio-03.png"
+    ]
+  },
+  {
     "login": "canchuang",
     "author": "Yan xihe",
     "name": "LUCID · 把想法理清一点",
@@ -199,6 +213,20 @@
     "demo": "https://zhimou-coursework-demo-niana3584.yinx2669.chatgpt.site",
     "images": [
       "images/niana3584-01.png"
+    ]
+  },
+  {
+    "id": "niana3584__nightcast",
+    "login": "niana3584",
+    "author": "Xiao yin",
+    "name": "NightCast 万圣夜行",
+    "description": "两个人的万圣节装扮预算只有 60 元，一人只剩 10 分钟。拉下 13 号房牌，试着换道具、算开销，再和搭档确认分工、拍下合影。",
+    "github": "https://github.com/niana3584/niana-street",
+    "demo": "https://niana-street.netlify.app/nightcast-case.html",
+    "images": [
+      "images/niana3584__nightcast-01.jpg",
+      "images/niana3584__nightcast-02.jpg",
+      "images/niana3584__nightcast-03.jpg"
     ]
   },
   {
